@@ -35,6 +35,6 @@ docs/
 
 | Каталог | Семейство | Состояние |
 |---|---|---|
-| `boiler-adapter/` | адаптеры котла ectoControl второй аппаратной версии: OpenTherm, eBus, Navien | документация разобрана; первая попытка связаться с OpenTherm DIN ответа не дала |
+| `boiler-adapter/` | адаптеры котла ectoControl второй аппаратной версии: OpenTherm, eBus, Navien | документация разобрана; OpenTherm DIN проверен без котла 2026-12-15/16 |
 
 Обзор устройств и карта регистров — в [`boiler-adapter/DEVICE-FACTS.md`](boiler-adapter/DEVICE-FACTS.md).

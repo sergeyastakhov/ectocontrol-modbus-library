@@ -25,7 +25,9 @@ change is approved.
   relies on the closed `TmodbusUnit._client` attribute; when it is unavailable the operation raises
   `AddressingUnavailableError` instead of opening a second connection. Address change is targeted at
   the current address and is confirmed by reading the header at the new address; the library does
-  not broadcast the change.
+  not broadcast the change. After the write it waits at least five seconds without bus requests,
+  because the adapter stores the address with a delay: in the live test the address reverted after
+  0.3 s and a power cycle, while a 5 s pause kept it.
 
 ## Dependencies and tests
 
