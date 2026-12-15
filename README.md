@@ -4,6 +4,8 @@ Async Modbus RTU library for ectoControl devices. The first family is the boiler
 second hardware revision (OpenTherm, eBus and Navien interfaces); the instance available for
 verification is the OpenTherm adapter in a DIN-rail enclosure, article `ec01057`.
 
+![OpenTherm DIN adapter, article ec01057](https://raw.githubusercontent.com/sergeyastakhov/ectocontrol-modbus-library/main/docs/boiler-adapter/images/adapter-opentherm-din-1.jpg)
+
 The library is being prepared. The protocol register map and open questions are collected in
 [`docs/boiler-adapter/DEVICE-FACTS.md`](https://github.com/sergeyastakhov/ectocontrol-modbus-library/blob/main/docs/boiler-adapter/DEVICE-FACTS.md);
 the live verification programme is in

@@ -15,4 +15,5 @@
 репозитории он не хранится: в интеграции лежат только собранные из него изображения бренда.
 
 Фотография адаптера для документации:
-<https://ecto-control.ru/image/cache/catalog/adapter/Opentherm-DIN/adapter-opentherm-din-5-600x600-600x600.jpg>.
+<https://ecto-control.ru/image/cache/catalog/adapter/Opentherm-DIN/adapter-opentherm-din-1-600x600-600x600.jpg>;
+в репозитории она лежит как `docs/boiler-adapter/images/adapter-opentherm-din-1.jpg`.
