@@ -6,7 +6,6 @@ import asyncio
 import math
 from typing import TYPE_CHECKING
 
-from modbus_connection import ModbusError
 from tmodbus.client import AsyncModbusClient
 from tmodbus.pdu import BaseClientPDU
 
@@ -67,16 +66,25 @@ def _client(unit: ModbusUnit) -> AsyncModbusClient:
     """Return the real tmodbus client hidden behind the unit, or refuse."""
     try:
         client = unit._client  # type: ignore[attr-defined]
-    except (AttributeError, ModbusError) as err:
+    except AttributeError as err:
         raise AddressingUnavailableError("unit has no tmodbus client") from err
     if not isinstance(client, AsyncModbusClient):
         raise AddressingUnavailableError("unit does not use the tmodbus backend")
     return client
 
 
+async def _connected_client(unit: ModbusUnit) -> AsyncModbusClient:
+    """Establish the existing unit connection before using its private client."""
+    connection = getattr(unit, "_conn", None)
+    connect = getattr(connection, "connect", None)
+    if callable(connect):
+        await connect()
+    return _client(unit)
+
+
 async def async_read_address(unit: ModbusUnit) -> int:
     """Read the current address through ``0x46`` using the existing connection."""
-    client = _client(unit)
+    client = await _connected_client(unit)
     return int(await client.execute(ProgReadPDU()))
 
 
@@ -108,7 +116,7 @@ async def async_change_address(
         or commit_delay < 0
     ):
         raise ValueOutOfRangeError("commit_delay", commit_delay, 0.0, math.inf)
-    client = _client(unit)
+    client = await _connected_client(unit)
     current = client.unit_id
     if current == address:
         return

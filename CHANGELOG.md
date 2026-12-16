@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.1 - 2026-12-16
+
+- Address operations now establish the existing `TmodbusUnit` connection before using the
+  private tmodbus client. A closed or not-yet-opened connection no longer appears as
+  `AddressingUnavailableError`.
+- Transport errors from connection establishment or from the client are no longer converted into
+  `AddressingUnavailableError`; that error is reserved for a missing or non-tmodbus client.
+- Added tests for a lazy connection on both address operations and for a failing connection.
+
 ## 0.1.0 - 2026-12-16
 
 First release of the typed Modbus library for ectoControl boiler adapters of the second hardware

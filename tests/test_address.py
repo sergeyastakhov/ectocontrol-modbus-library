@@ -69,6 +69,57 @@ class NotConnectedUnit:
         raise ModbusConnectionError("connection is not established")
 
 
+class FakeConnection:
+    """A connection that has to be established before the unit can use it."""
+
+    def __init__(self) -> None:
+        """Start disconnected."""
+        self.connected = False
+        self.connect_calls = 0
+
+    async def connect(self) -> None:
+        """Mark the connection as established."""
+        self.connect_calls += 1
+        self.connected = True
+
+
+class LazyUnit:
+    """A unit that refuses its private client until its connection is opened."""
+
+    def __init__(self, client: object) -> None:
+        """Keep the client and a connection that is not open yet."""
+        self._conn = FakeConnection()
+        self._client_object = client
+
+    @property
+    def _client(self) -> object:
+        """Raise the backend error until the connection is opened."""
+        if not self._conn.connected:
+            raise ModbusConnectionError("connection is not established")
+        return self._client_object
+
+
+class FailingConnection:
+    """A connection whose establishment fails."""
+
+    async def connect(self) -> None:
+        """Raise a transport error."""
+        raise ModbusConnectionError("could not open serial port")
+
+
+class FailingUnit:
+    """A unit whose connection cannot be established."""
+
+    def __init__(self) -> None:
+        """Keep the failing connection."""
+        self._conn = FailingConnection()
+
+    @property
+    def _client(self) -> object:
+        """The client must not be reached before the connection is established."""
+        raise AssertionError("client must not be accessed")
+
+
 def _make_unit(unit_id: int = 1) -> tuple[FakeTransport, AsyncModbusClient, FakeUnit]:
     """Build a fake transport, a real tmodbus client and a fake unit."""
     transport = FakeTransport()
@@ -226,9 +277,46 @@ async def test_unit_with_another_backend_is_refused() -> None:
         await async_change_address(FakeUnit(object()), 5)
 
 
-async def test_unopened_tmodbus_unit_is_refused() -> None:
-    """A backend error while obtaining the client becomes AddressingUnavailableError."""
-    with pytest.raises(AddressingUnavailableError):
+async def test_read_address_connects_a_lazy_tmodbus_unit() -> None:
+    """The address read establishes the connection before touching the client."""
+    transport, client, _ = _make_unit(0x20)
+    unit = LazyUnit(client)
+
+    address = await async_read_address(unit)
+
+    assert address == 0x55
+    assert transport.calls == [(0x20, 0x46, b"\x46", True)]
+    assert unit._conn.connected
+    assert unit._conn.connect_calls == 1
+
+
+async def test_change_address_connects_a_lazy_tmodbus_unit() -> None:
+    """The address write establishes the connection before touching the client."""
+    transport, client, _ = _make_unit(5)
+    unit = LazyUnit(client)
+
+    await async_change_address(unit, 32, commit_delay=0.0)
+
+    assert transport.calls == [(5, 0x47, b"\x47\x20", False)]
+    assert unit._conn.connected
+    assert unit._conn.connect_calls == 1
+
+
+async def test_connection_failure_is_not_reported_as_missing_client() -> None:
+    """A transport failure propagates and no address frame is sent."""
+    with pytest.raises(ModbusConnectionError):
+        await async_read_address(FailingUnit())
+
+
+async def test_change_connection_failure_is_not_reported_as_missing_client() -> None:
+    """A transport failure during a write propagates before any address frame."""
+    with pytest.raises(ModbusConnectionError):
+        await async_change_address(FailingUnit(), 32, commit_delay=0.0)
+
+
+async def test_backend_error_from_the_client_is_not_masked() -> None:
+    """A connection error from the private client is not an unavailable backend."""
+    with pytest.raises(ModbusConnectionError):
         await async_read_address(NotConnectedUnit())
 
 
