@@ -19,8 +19,8 @@ context: |
   Факты об устройстве — `docs/boiler-adapter/DEVICE-FACTS.md` этого репозитория, программа
   проверки — `docs/boiler-adapter/BENCH-PLAN.md`, материалы производителя — `docs/boiler-adapter/sources/`,
   распознанный текст — `docs/boiler-adapter/extracted-text/`. Стек: Python 3.14,
-  `modbus-connection[tmodbus]` 4.x, тесты на mock-бэкенде. Пока живой адаптер не проверен,
-  незакрытые вопросы перечислены в `DEVICE-FACTS.md`.
+  `modbus-connection[tmodbus]` 4.x, тесты на mock-бэкенде. Живая проверка без котла проведена
+  2026-12-15/16; незакрытые вопросы перечислены в `DEVICE-FACTS.md` и требуют котла.
 
 rules:
   proposal:

@@ -1,0 +1,31 @@
+# Changelog
+
+## 0.1.0 - 2026-12-16
+
+First release of the typed Modbus library for ectoControl boiler adapters of the second hardware
+revision.
+
+- Reads the device header (`0x0000…0x0003`) and accepts the OpenTherm (`0x14`), eBus (`0x15`) and
+  Navien (`0x16`) adapter types; the first revision (`0x11`) and unknown types are rejected before
+  family registers are read.
+- Reads adapter info and boiler measurements from `0x0010…0x0023` together with the status block
+  `0x0040…0x0053`. Non-valid statuses and documented sentinels become `None`; a valid zero stays
+  zero.
+- Reads and writes the settings block `0x0030…0x0039`; settings statuses are returned with the
+  values and a status of `1` does not hide a stored value. Writes validate ranges before a frame is
+  sent, use function `0x10`, and do not verify the stored value.
+- Executes command `3` with polling of `0x0081` and command `2` by waiting for the adapter header;
+  both report failures with the existing exception hierarchy and never repeat a command.
+- Provides raw holding-register dumps and a stateless adapter object over a caller-owned
+  `ModbusUnit`; the library does not import Home Assistant or open a connection.
+- Supports reading and changing the bus address through `0x46`/`0x47` and the tmodbus client hidden
+  behind `TmodbusUnit._client`. The new address range is `1…255`; `0` is broadcast and is not
+  written as a device address, while the client's current address may be `0`. The address write
+  waits a configurable save pause `commit_delay` (default five seconds; `0` returns immediately)
+  so the adapter can store it.
+- Tests run on the `modbus-connection` mock backend with a 95 % coverage gate; CI also runs the
+  lower and the latest `modbus-connection` 4.x release. The live path was verified on an OpenTherm
+  DIN `ec01057` without a boiler.
+
+Behaviour that needs a real boiler, the bit layout of `0x0010`/`0x0023`, the documented factory
+address and two adapters on one bus remain open and are listed in `docs/boiler-adapter/DEVICE-FACTS.md`.

@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: pip install --upgrade pip
+      - run: pip install -e ".[test]"
+      - name: Check formatting
+        run: ruff format --check .
+      - name: Lint
+        run: ruff check .
+      - name: Type check
+        run: mypy src
+      - name: Check the manifest and the module agree
+        run: python scripts/read_version.py
+      - name: Check README links
+        run: python scripts/check_readme_links.py README.md
+      - name: Check text files and scratch leftovers
+        run: python scripts/check_text.py
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        modbus-connection: ["floor", "latest"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: pip install --upgrade pip
+      - name: Read the dependency floor from pyproject.toml
+        run: |
+          floor=$(python -c "import pathlib,tomllib; d=tomllib.loads(pathlib.Path('pyproject.toml').read_text()); print([r for r in d['project']['dependencies'] if r.startswith('modbus-connection')][0].split('>=')[1].split(',')[0])")
+          echo "MODBUS_CONNECTION_FLOOR=${floor}" >> "$GITHUB_ENV"
+          echo "dependency floor: ${floor}"
+      - name: Install the latest release
+        if: matrix.modbus-connection == 'latest'
+        run: |
+          pip install -e ".[test]"
+          pip install --upgrade "modbus-connection[tmodbus]"
+      - name: Install the dependency floor
+        if: matrix.modbus-connection == 'floor'
+        run: |
+          pip install -e ".[test]"
+          pip install "modbus-connection[tmodbus]==${MODBUS_CONNECTION_FLOOR}"
+      - name: Show test environment
+        run: |
+          python -m pytest --version
+          python -c "import importlib.metadata as m; print('modbus-connection', m.version('modbus-connection'))"
+      - name: Run tests
+        run: python -m pytest --cov=ectocontrol_modbus_library --cov-report=term-missing
