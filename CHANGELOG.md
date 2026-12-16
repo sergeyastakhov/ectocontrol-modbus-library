@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.0 - 2026-12-16
+
+- Added `async_read_broadcast_address(unit)`: sends `0x46` to the broadcast address `0` and returns
+  the address from the answer, which the adapter sends from its current address. It uses the
+  existing tmodbus RTU serial connection and does not open or close a connection. A Modbus TCP
+  gateway, RTU over TCP, ASCII transport and the pymodbus backend are not supported.
+- The broadcast operation raises `AddressingUnavailableError` for a missing tmodbus client or a
+  non-RTU transport. A timeout or an invalid answer raises the transport/protocol error; no default
+  address is substituted.
+- Tests cover returned addresses `1` and `255`, a timeout, a wrong function code, the unsupported
+  transport and a unit without a tmodbus client.
+
 ## 0.1.1 - 2026-12-16
 
 - Address operations now establish the existing `TmodbusUnit` connection before using the

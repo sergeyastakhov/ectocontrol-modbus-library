@@ -50,7 +50,7 @@ class CommandTimeoutError(EctocontrolError):
 
 
 class AddressingUnavailableError(EctocontrolError):
-    """The unit does not expose a tmodbus client for ``0x46``/``0x47``."""
+    """The unit or transport does not expose the tmodbus path for address functions."""
 
     def __init__(self, message: str = "tmodbus client is not available") -> None:
         """Describe the missing optional path."""

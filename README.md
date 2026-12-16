@@ -89,9 +89,14 @@ adapter header to return and raises `CommandTimeoutError` if it does not. Withou
 ## Bus address
 
 ```python
-from ectocontrol_modbus_library import async_change_address, async_read_address
+from ectocontrol_modbus_library import (
+    async_change_address,
+    async_read_address,
+    async_read_broadcast_address,
+)
 
 current = await async_read_address(unit)
+found = await async_read_broadcast_address(unit)
 await async_change_address(unit, 5)
 ```
 
@@ -99,6 +104,16 @@ await async_change_address(unit, 5)
 use the tmodbus client hidden behind `TmodbusUnit._client`; if the unit has no such client (for
 example, the pymodbus backend), they raise `AddressingUnavailableError` and send no frame. They do
 not open a second connection.
+
+`async_read_broadcast_address` sends `0x46` to the broadcast address `0` and reads the answer from
+the adapter's current address. The adapter answers from that current address, so this operation
+works over a local serial port with the tmodbus RTU transport, including when it is wrapped by
+`AsyncSmartTransport`. It is unavailable through a Modbus TCP gateway, the RTU-over-TCP and ASCII
+transports, and the pymodbus backend; those raise `AddressingUnavailableError`. The other address
+operations do not use this RTU-protocol-specific path and remain limited only by the tmodbus client
+and by whether a gateway forwards the extended functions `0x46`/`0x47`. The caller decides whether
+the returned address is usable and what to do if more than one adapter is on the bus; the operation
+never substitutes a default address. A missing answer or an invalid answer raises an error.
 
 The new address must be in `1…255`; `0` is the Modbus broadcast address and is rejected as an
 address to write. The write is sent to the client's current address and expects no response; that
@@ -131,6 +146,10 @@ during a positive save pause.
 - The address path depends on the private tmodbus client attribute. It is covered by tests with a
   fake transport and was checked on the live adapter with `modbus-connection` 4.12.4 and
   `tmodbus` 0.6.2; it must be checked again on a live Home Assistant when the dependency changes.
+- Broadcast address reading uses the private tmodbus RTU protocol to accept an answer from an
+  unknown address. It works only through a serial tmodbus RTU port, not through a Modbus TCP
+  gateway, RTU over TCP, ASCII or the pymodbus backend. The caller must handle a bus with more than
+  one adapter.
 - Addresses `248…255` are reserved by the Modbus specification but work directly on the tested
   adapter; TCP gateways were not tested with them.
 

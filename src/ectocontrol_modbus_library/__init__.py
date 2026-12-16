@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from .addressing import async_change_address, async_read_address
+from .addressing import (
+    async_change_address,
+    async_read_address,
+    async_read_broadcast_address,
+)
 from .const import (
     AdapterType,
     BoilerStatusBit,
@@ -30,7 +34,7 @@ from .models import (
     OperatingModes,
 )
 
-__version__ = "0.1.1"
+__version__ = "0.2.0"
 
 __all__ = [
     "AdapterInfo",
@@ -56,5 +60,6 @@ __all__ = [
     "__version__",
     "async_change_address",
     "async_read_address",
+    "async_read_broadcast_address",
     "async_read_header",
 ]

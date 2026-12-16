@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from tmodbus.client import AsyncModbusClient
 from tmodbus.pdu import BaseClientPDU
+from tmodbus.transport import AsyncRtuTransport, AsyncSmartTransport
 
 from .const import ADDRESS_COMMIT_DELAY_SECONDS, ADDRESS_MAX, ADDRESS_MIN
 from .errors import AddressingUnavailableError, ValueOutOfRangeError
@@ -33,6 +34,14 @@ class ProgReadPDU(BaseClientPDU[int]):
         if len(response) < 2 or response[0] != self.function_code:
             raise ValueError("invalid PROG_READ response")
         return int(response[1])
+
+
+class BroadcastProgReadPDU(ProgReadPDU):
+    """Read the current address with a broadcast request."""
+
+    def get_broadcast_response(self) -> int:
+        """Make the transport wait for the unsolicited answer from any address."""
+        return None  # type: ignore[return-value]
 
 
 class ProgWritePDU(BaseClientPDU[None]):
@@ -82,10 +91,61 @@ async def _connected_client(unit: ModbusUnit) -> AsyncModbusClient:
     return _client(unit)
 
 
+def _broadcast_transport(client: AsyncModbusClient) -> AsyncRtuTransport:
+    """Return the RTU transport that can receive the answer from any address."""
+    transport = client.transport
+    if isinstance(transport, AsyncSmartTransport):
+        transport = transport.base_transport
+    if not isinstance(transport, AsyncRtuTransport):
+        raise AddressingUnavailableError("broadcast address read needs an RTU transport")
+    return transport
+
+
+async def _read_broadcast_answer(transport: AsyncRtuTransport) -> int:
+    """Send 0x46 to address 0 and accept the response from the answering adapter."""
+    protocol = transport._protocol
+    if protocol is None:
+        raise AddressingUnavailableError("RTU transport is not connected")
+    if not all(
+        hasattr(protocol, attribute)
+        for attribute in ("_process_buffer", "_pending_request", "_buffer")
+    ):
+        raise AddressingUnavailableError("RTU protocol does not expose its receive path")
+    pdu = BroadcastProgReadPDU()
+    original = protocol._process_buffer
+    had_instance_attribute = "_process_buffer" in vars(protocol)
+
+    def process_buffer() -> None:
+        pending = protocol._pending_request
+        if pending is not None and pending.pdu is pdu and protocol._buffer:
+            pending.unit_id = protocol._buffer[0]
+        original()
+
+    protocol._process_buffer = process_buffer  # type: ignore[method-assign]
+    try:
+        return int(await transport.send_and_receive(0, pdu))
+    finally:
+        if had_instance_attribute:
+            protocol._process_buffer = original  # type: ignore[method-assign]
+        else:
+            delattr(protocol, "_process_buffer")
+
+
 async def async_read_address(unit: ModbusUnit) -> int:
     """Read the current address through ``0x46`` using the existing connection."""
     client = await _connected_client(unit)
     return int(await client.execute(ProgReadPDU()))
+
+
+async def async_read_broadcast_address(unit: ModbusUnit) -> int:
+    """Read the adapter address with a broadcast 0x46 request.
+
+    Only the tmodbus RTU serial transport is supported; a Modbus TCP gateway,
+    RTU over TCP, ASCII transport and the pymodbus backend raise
+    AddressingUnavailableError.
+    """
+    client = await _connected_client(unit)
+    return await _read_broadcast_answer(_broadcast_transport(client))
 
 
 async def async_change_address(
@@ -125,4 +185,4 @@ async def async_change_address(
         await asyncio.sleep(commit_delay)
 
 
-__all__ = ["async_change_address", "async_read_address"]
+__all__ = ["async_change_address", "async_read_address", "async_read_broadcast_address"]
