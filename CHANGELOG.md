@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 - 2026-12-17
+
+- Added public `SettingSpec` and `SETTING_SPECS` for the eight numeric settings: name, register
+  address, minimum, maximum, step, unit, raw bounds and integer flag, with `coerce()` and
+  `matches()` helpers. The setpoint bounds are now available to callers without duplicating
+  protocol values.
+- The write validators use the public specification as their single source of bounds.
+- Existing read and write methods and their arguments are unchanged.
+
 ## 0.2.0 - 2026-12-16
 
 - Added `async_read_broadcast_address(unit)`: sends `0x46` to the broadcast address `0` and returns

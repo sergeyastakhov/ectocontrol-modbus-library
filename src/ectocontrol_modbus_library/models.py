@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Any, ClassVar
 
-from .const import AdapterType, BoilerStatusBit, ErrorFlag, ExternalConnection
+from .const import AdapterType, BoilerStatusBit, ErrorFlag, ExternalConnection, SettingField
 
 
 @dataclass(frozen=True, slots=True)
@@ -158,6 +160,90 @@ class OperatingModes:
         if self.second_circuit:
             bits |= 1 << 2
         return bits
+
+
+@dataclass(frozen=True, slots=True)
+class SettingSpec:
+    """One numeric setting and the bounds accepted by the library."""
+
+    name: str
+    address: int
+    minimum: int | float
+    maximum: int | float
+    step: float
+    unit: str | None
+    raw_minimum: int
+    raw_maximum: int
+    integer: bool
+
+    def coerce(self, value: object) -> float | int:
+        """Snap a value to the step and reject anything outside the range."""
+        if isinstance(value, bool) or not isinstance(value, int | float | str):
+            raise ValueError(f"{self.name} takes a number, not {value!r}")
+        try:
+            number = float(value)
+        except ValueError as err:
+            raise ValueError(f"{self.name} takes a number, not {value!r}") from err
+        if not math.isfinite(number):
+            raise ValueError(f"{self.name} takes a finite number, not {value!r}")
+        number = round(number, _digits(self.step))
+        if not self.minimum <= number <= self.maximum:
+            raise ValueError(
+                f"{self.name} must be between {self.minimum} and {self.maximum}"
+                f" {self.unit or ''}".rstrip()
+                + f", not {value!r}"
+            )
+        return int(number) if self.integer else number
+
+    def matches(self, expected: float | int, stored: Any) -> bool:
+        """Whether the value read back is the value that was written."""
+        if stored is None:
+            return False
+        return abs(float(stored) - float(expected)) <= self.step / 2
+
+
+def _digits(step: float) -> int:
+    """How many decimal places the step grants."""
+    text = f"{step:f}".rstrip("0")
+    return len(text.split(".")[1]) if "." in text else 0
+
+
+SETTING_SPECS: Mapping[str, SettingSpec] = MappingProxyType(
+    {
+        "ch_setpoint": SettingSpec(
+            "ch_setpoint", int(SettingField.CH_SETPOINT), 0.0, 100.0, 0.1, "°C", 0, 1000, False
+        ),
+        "ch_failsafe_setpoint": SettingSpec(
+            "ch_failsafe_setpoint",
+            int(SettingField.CH_FAILSAFE_SETPOINT),
+            0.0,
+            100.0,
+            0.1,
+            "°C",
+            0,
+            1000,
+            False,
+        ),
+        "ch_min_setpoint": SettingSpec(
+            "ch_min_setpoint", int(SettingField.CH_MIN_SETPOINT), 0, 100, 1.0, "°C", 0, 100, True
+        ),
+        "ch_max_setpoint": SettingSpec(
+            "ch_max_setpoint", int(SettingField.CH_MAX_SETPOINT), 0, 100, 1.0, "°C", 0, 100, True
+        ),
+        "dhw_min_setpoint": SettingSpec(
+            "dhw_min_setpoint", int(SettingField.DHW_MIN_SETPOINT), 0, 100, 1.0, "°C", 0, 100, True
+        ),
+        "dhw_max_setpoint": SettingSpec(
+            "dhw_max_setpoint", int(SettingField.DHW_MAX_SETPOINT), 0, 100, 1.0, "°C", 0, 100, True
+        ),
+        "dhw_setpoint": SettingSpec(
+            "dhw_setpoint", int(SettingField.DHW_SETPOINT), 0, 100, 1.0, "°C", 0, 100, True
+        ),
+        "max_modulation": SettingSpec(
+            "max_modulation", int(SettingField.MAX_MODULATION), 0, 100, 1.0, "%", 0, 100, True
+        ),
+    }
+)
 
 
 @dataclass(frozen=True, slots=True)

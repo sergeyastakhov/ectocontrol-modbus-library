@@ -80,6 +80,30 @@ Status `1` in a settings register means that the master did not write the value 
 that the value is absent. In particular, `0x0031` reads back as zero after a restart while `0x0039`
 is retained.
 
+The bounds of the eight numeric settings are public:
+
+```python
+from ectocontrol_modbus_library import SETTING_SPECS, SettingField
+
+setpoint = SETTING_SPECS["ch_setpoint"]
+assert setpoint.name == "ch_setpoint"
+assert setpoint.address == SettingField.CH_SETPOINT
+assert (setpoint.minimum, setpoint.maximum, setpoint.step, setpoint.unit) == (
+    0.0,
+    100.0,
+    0.1,
+    "°C",
+)
+assert (setpoint.raw_minimum, setpoint.raw_maximum, setpoint.integer) == (0, 1000, False)
+assert setpoint.coerce("45.06") == 45.1
+assert setpoint.matches(45.1, 45.14)
+```
+
+`SETTING_SPECS` covers `ch_setpoint`, `ch_failsafe_setpoint`, `ch_min_setpoint`,
+`ch_max_setpoint`, `dhw_min_setpoint`, `dhw_max_setpoint`, `dhw_setpoint` and `max_modulation`.
+External connection and operating modes are represented by `ExternalConnection` and `OperatingModes`
+instead of numeric bounds.
+
 Command `3` writes `0x0080` and polls `0x0081` until it leaves the processing state. A negative
 answer raises `CommandFailedError` with the code; a timeout raises `CommandTimeoutError` and the
 command is not repeated. Command `2` reboots the adapter, does not rely on `0x0081`, waits for the

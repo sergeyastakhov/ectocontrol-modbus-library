@@ -27,16 +27,19 @@ from .errors import (
     ValueOutOfRangeError,
 )
 from .models import (
+    SETTING_SPECS,
     AdapterInfo,
     AdapterSettings,
     BoilerMeasurements,
     DeviceHeader,
     OperatingModes,
+    SettingSpec,
 )
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 __all__ = [
+    "SETTING_SPECS",
     "AdapterInfo",
     "AdapterSettings",
     "AdapterType",
@@ -55,6 +58,7 @@ __all__ = [
     "OperatingModes",
     "RegisterStatus",
     "SettingField",
+    "SettingSpec",
     "UnsupportedDeviceError",
     "ValueOutOfRangeError",
     "__version__",

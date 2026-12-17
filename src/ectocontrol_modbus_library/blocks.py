@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 from collections.abc import Callable
 from typing import Any, cast
 
@@ -34,7 +33,7 @@ from .const import (
     SettingField,
 )
 from .errors import ValueOutOfRangeError
-from .models import OperatingModes
+from .models import SETTING_SPECS, OperatingModes
 
 
 def _u8(raw: int) -> int:
@@ -128,18 +127,15 @@ def _validate_int(field: str, minimum: int, maximum: int) -> Callable[[Any], int
     return validate
 
 
-def _validate_tenths(field: str, minimum: float, maximum: float) -> Callable[[Any], float]:
-    """Return a validator for a decimal field stored in tenths."""
+def _validate_setting(field: str) -> Callable[[Any], int | float]:
+    """Return the validator described by the public setting specification."""
+    spec = SETTING_SPECS[field]
 
-    def validate(value: Any) -> float:
-        if (
-            isinstance(value, bool)
-            or not isinstance(value, (int, float))
-            or not math.isfinite(value)
-            or not minimum <= value <= maximum
-        ):
-            raise ValueOutOfRangeError(field, value, minimum, maximum)
-        return float(value)
+    def validate(value: Any) -> int | float:
+        try:
+            return spec.coerce(value)
+        except ValueError as err:
+            raise ValueOutOfRangeError(field, value, spec.minimum, spec.maximum) from err
 
     return validate
 
@@ -353,7 +349,7 @@ class SettingsBlock(Component):
         TENTHS,
         signed=True,
         unit="°C",
-        writable=_validate_tenths("ch_setpoint", 0.0, 100.0),
+        writable=_validate_setting("ch_setpoint"),
         force_fc16=True,
     )
     ch_failsafe_setpoint = gauge(
@@ -361,7 +357,7 @@ class SettingsBlock(Component):
         TENTHS,
         signed=True,
         unit="°C",
-        writable=_validate_tenths("ch_failsafe_setpoint", 0.0, 100.0),
+        writable=_validate_setting("ch_failsafe_setpoint"),
         force_fc16=True,
     )
     ch_min_setpoint: NumberField[int] = NumberField(
@@ -369,7 +365,7 @@ class SettingsBlock(Component):
         signed=False,
         unit="°C",
         convert=_u8,
-        writable=_validate_int("ch_min_setpoint", 0, 100),
+        writable=_validate_setting("ch_min_setpoint"),
         force_fc16=True,
     )
     ch_max_setpoint: NumberField[int] = NumberField(
@@ -377,7 +373,7 @@ class SettingsBlock(Component):
         signed=False,
         unit="°C",
         convert=_u8,
-        writable=_validate_int("ch_max_setpoint", 0, 100),
+        writable=_validate_setting("ch_max_setpoint"),
         force_fc16=True,
     )
     dhw_min_setpoint: NumberField[int] = NumberField(
@@ -385,7 +381,7 @@ class SettingsBlock(Component):
         signed=False,
         unit="°C",
         convert=_u8,
-        writable=_validate_int("dhw_min_setpoint", 0, 100),
+        writable=_validate_setting("dhw_min_setpoint"),
         force_fc16=True,
     )
     dhw_max_setpoint: NumberField[int] = NumberField(
@@ -393,7 +389,7 @@ class SettingsBlock(Component):
         signed=False,
         unit="°C",
         convert=_u8,
-        writable=_validate_int("dhw_max_setpoint", 0, 100),
+        writable=_validate_setting("dhw_max_setpoint"),
         force_fc16=True,
     )
     dhw_setpoint: NumberField[int] = NumberField(
@@ -401,7 +397,7 @@ class SettingsBlock(Component):
         signed=False,
         unit="°C",
         convert=_u8,
-        writable=_validate_int("dhw_setpoint", 0, 100),
+        writable=_validate_setting("dhw_setpoint"),
         force_fc16=True,
     )
     max_modulation: NumberField[int] = NumberField(
@@ -409,7 +405,7 @@ class SettingsBlock(Component):
         signed=False,
         unit="%",
         convert=_u8,
-        writable=_validate_int("max_modulation", 0, 100),
+        writable=_validate_setting("max_modulation"),
         force_fc16=True,
     )
     modes: NumberField[int] = NumberField(
